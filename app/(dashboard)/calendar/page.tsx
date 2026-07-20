@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import toast from "react-hot-toast";
@@ -37,8 +38,7 @@ const getTasksForSelectedDate = (
 
     return (
       taskDate.getDate() === selectedDate.getDate() &&
-      taskDate.getMonth() ===
-        selectedDate.getMonth() &&
+      taskDate.getMonth() === selectedDate.getMonth() &&
       taskDate.getFullYear() ===
         selectedDate.getFullYear()
     );
@@ -46,6 +46,9 @@ const getTasksForSelectedDate = (
 };
 
 export default function CalendarPage() {
+  const selectedDaySectionRef =
+    useRef<HTMLDivElement | null>(null);
+
   const [currentDate, setCurrentDate] =
     useState<Date>(new Date());
 
@@ -85,6 +88,7 @@ export default function CalendarPage() {
         toast.error(
           "Please log in to view your calendar"
         );
+
         return;
       }
 
@@ -107,17 +111,6 @@ export default function CalendarPage() {
         (data as CalendarTask[] | null) ?? [];
 
       setTasks(calendarTasks);
-
-      setSelectedTasks((currentSelectedTasks) => {
-        if (!selectedDate) {
-          return currentSelectedTasks;
-        }
-
-        return getTasksForSelectedDate(
-          calendarTasks,
-          selectedDate
-        );
-      });
     } catch (error) {
       const message =
         error instanceof Error
@@ -128,11 +121,22 @@ export default function CalendarPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedDate]);
+  }, []);
 
   useEffect(() => {
     fetchTasks();
   }, [fetchTasks]);
+
+  useEffect(() => {
+    if (!selectedDate) {
+      setSelectedTasks([]);
+      return;
+    }
+
+    setSelectedTasks(
+      getTasksForSelectedDate(tasks, selectedDate)
+    );
+  }, [tasks, selectedDate]);
 
   const previousMonth = () => {
     setCurrentDate((previousDate) => {
@@ -167,9 +171,17 @@ export default function CalendarPage() {
 
     setCurrentDate(today);
     setSelectedDate(today);
+
     setSelectedTasks(
       getTasksForSelectedDate(tasks, today)
     );
+
+    window.setTimeout(() => {
+      selectedDaySectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 100);
   };
 
   const handleSelectDate = (
@@ -178,6 +190,23 @@ export default function CalendarPage() {
   ) => {
     setSelectedDate(date);
     setSelectedTasks(dateTasks);
+
+    /*
+     * Automatically open the Add Task modal
+     * whenever a calendar date is clicked.
+     */
+    setTaskModalOpen(true);
+
+    /*
+     * Also scroll toward the selected-day section.
+     * This remains useful after the modal is closed.
+     */
+    window.setTimeout(() => {
+      selectedDaySectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 100);
   };
 
   const openTaskModal = () => {
@@ -195,6 +224,13 @@ export default function CalendarPage() {
     }
 
     setTaskModalOpen(false);
+
+    window.setTimeout(() => {
+      selectedDaySectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 100);
   };
 
   const handleCreateTask = async ({
@@ -232,6 +268,7 @@ export default function CalendarPage() {
         toast.error(
           "Please log in before creating a task"
         );
+
         return false;
       }
 
@@ -270,29 +307,16 @@ export default function CalendarPage() {
         );
       });
 
-      if (selectedDate) {
-        const createdTaskDate = new Date(
-          `${createdTask.due_date}T00:00:00`
-        );
-
-        const belongsToSelectedDate =
-          createdTaskDate.getDate() ===
-            selectedDate.getDate() &&
-          createdTaskDate.getMonth() ===
-            selectedDate.getMonth() &&
-          createdTaskDate.getFullYear() ===
-            selectedDate.getFullYear();
-
-        if (belongsToSelectedDate) {
-          setSelectedTasks((currentTasks) => [
-            ...currentTasks,
-            createdTask,
-          ]);
-        }
-      }
-
       toast.success("Task created successfully");
+
       setTaskModalOpen(false);
+
+      window.setTimeout(() => {
+        selectedDaySectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 150);
 
       return true;
     } catch (error) {
@@ -339,11 +363,16 @@ export default function CalendarPage() {
               />
             </div>
 
-            <SelectedDayTasks
-              selectedDate={selectedDate}
-              tasks={selectedTasks}
-              onAddTask={openTaskModal}
-            />
+            <div
+              ref={selectedDaySectionRef}
+              className="scroll-mt-6"
+            >
+              <SelectedDayTasks
+                selectedDate={selectedDate}
+                tasks={selectedTasks}
+                onAddTask={openTaskModal}
+              />
+            </div>
           </>
         )}
 
