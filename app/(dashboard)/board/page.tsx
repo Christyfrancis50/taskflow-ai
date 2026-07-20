@@ -1,5 +1,5 @@
 "use client";
-
+import type { DragEvent } from "react";
 import {
   useCallback,
   useEffect,
@@ -188,102 +188,102 @@ export default function BoardPage() {
   };
 
   const handleDragOver = (
-    event: React.DragEvent<HTMLDivElement>,
-    status: BoardTaskStatus
-  ) => {
-    event.preventDefault();
+  event: DragEvent<HTMLElement>,
+  status: BoardTaskStatus
+) => {
+  event.preventDefault();
 
-    if (!draggingTask || updating) {
-      return;
-    }
+  if (!draggingTask || updating) {
+    return;
+  }
 
-    event.dataTransfer.dropEffect = "move";
-    setActiveDropStatus(status);
-  };
+  event.dataTransfer.dropEffect = "move";
+  setActiveDropStatus(status);
+};
 
   const handleDragLeave = () => {
     setActiveDropStatus(null);
   };
 
-  const handleDrop = async (
-    event: React.DragEvent<HTMLDivElement>,
-    newStatus: BoardTaskStatus
-  ) => {
-    event.preventDefault();
+const handleDrop = async (
+  event: DragEvent<HTMLElement>,
+  newStatus: BoardTaskStatus
+) => {
+  event.preventDefault();
 
-    setActiveDropStatus(null);
+  setActiveDropStatus(null);
 
-    if (!draggingTask || updating) {
-      return;
+  if (!draggingTask || updating) {
+    return;
+  }
+
+  if (draggingTask.status === newStatus) {
+    setDraggingTask(null);
+    return;
+  }
+
+  const originalStatus = draggingTask.status;
+  const taskId = draggingTask.id;
+
+  setTasks((currentTasks) =>
+    currentTasks.map((task) =>
+      task.id === taskId
+        ? {
+            ...task,
+            status: newStatus,
+          }
+        : task
+    )
+  );
+
+  setDraggingTask(null);
+
+  try {
+    setUpdating(true);
+
+    const { error } = await supabase
+      .from("tasks")
+      .update({
+        status: newStatus,
+      })
+      .eq("id", taskId);
+
+    if (error) {
+      throw error;
     }
 
-    if (draggingTask.status === newStatus) {
-      setDraggingTask(null);
-      return;
-    }
+    const statusLabel =
+      newStatus === "pending"
+        ? "To Do"
+        : newStatus === "in_progress"
+          ? "In Progress"
+          : "Completed";
 
-    const originalStatus = draggingTask.status;
-    const taskId = draggingTask.id;
-
+    toast.success(
+      `Task moved to ${statusLabel}`
+    );
+  } catch (error) {
     setTasks((currentTasks) =>
       currentTasks.map((task) =>
         task.id === taskId
           ? {
               ...task,
-              status: newStatus,
+              status: originalStatus,
             }
           : task
       )
     );
 
-    setDraggingTask(null);
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Unable to update task status";
 
-    try {
-      setUpdating(true);
-
-      const { error } = await supabase
-        .from("tasks")
-        .update({
-          status: newStatus,
-        })
-        .eq("id", taskId);
-
-      if (error) {
-        throw error;
-      }
-
-      const statusLabel =
-        newStatus === "pending"
-          ? "To Do"
-          : newStatus === "in_progress"
-            ? "In Progress"
-            : "Completed";
-
-      toast.success(
-        `Task moved to ${statusLabel}`
-      );
-    } catch (error) {
-      setTasks((currentTasks) =>
-        currentTasks.map((task) =>
-          task.id === taskId
-            ? {
-                ...task,
-                status: originalStatus,
-              }
-            : task
-        )
-      );
-
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Unable to update task status";
-
-      toast.error(message);
-    } finally {
-      setUpdating(false);
-    }
-  };
+    toast.error(message);
+  } finally {
+    setUpdating(false);
+  }
+};
 
   return (
     <div className="space-y-6">

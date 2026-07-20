@@ -1,6 +1,11 @@
 "use client";
 
 import type {
+  DragEvent,
+  DragEventHandler,
+} from "react";
+
+import type {
   BoardTask,
   BoardTaskStatus,
 } from "./BoardTaskCard";
@@ -16,12 +21,12 @@ type BoardColumnProps = {
   onDragStart: (task: BoardTask) => void;
   onDragEnd: () => void;
   onDragOver: (
-    event: React.DragEvent<HTMLDivElement>,
+    event: DragEvent<HTMLElement>,
     status: BoardTaskStatus
   ) => void;
-  onDragLeave: () => void;
+  onDragLeave: DragEventHandler<HTMLElement>;
   onDrop: (
-    event: React.DragEvent<HTMLDivElement>,
+    event: DragEvent<HTMLElement>,
     status: BoardTaskStatus
   ) => void;
 };
@@ -66,7 +71,9 @@ export default function BoardColumn({
         onDragOver(event, status)
       }
       onDragLeave={onDragLeave}
-      onDrop={(event) => onDrop(event, status)}
+      onDrop={(event) =>
+        onDrop(event, status)
+      }
       className={`flex min-h-[600px] flex-col rounded-2xl border p-4 transition ${
         isActiveDropZone
           ? "border-blue-500 bg-blue-500/10"
